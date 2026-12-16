@@ -12,6 +12,7 @@ backend/src/node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/*.tsbuildinfo
 *.log
 
 backend/vendor/
