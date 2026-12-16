@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/src/.env
+backend/src/.env.*
+!backend/src/.env.example
+backend/src/vendor/
+backend/src/node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+backend/vendor/
