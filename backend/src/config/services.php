@@ -41,4 +41,10 @@ return [
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
     ],
 
+    'demo_ai' => [
+        'per_ip_per_minute' => (int) env('DEMO_AI_PER_IP_PER_MINUTE', 10),
+        'attempts_per_ip_per_minute' => (int) env('DEMO_AI_ATTEMPTS_PER_IP_PER_MINUTE', 30),
+        'daily_limit' => (int) env('DEMO_AI_DAILY_LIMIT', 100),
+    ],
+
 ];

@@ -39,3 +39,18 @@ export interface ReportAiResultsResponse {
 export interface ReportAiResultResponse {
   data: ReportAiResult;
 }
+
+export interface DemoReportAiAnalysis {
+  summary: string;
+  issues: string[];
+  improvement_suggestions: string[];
+}
+
+export interface DemoReportAiAnalysisResponse {
+  data: DemoReportAiAnalysis;
+}
+
+export interface StoredDemoReportAiAnalysis {
+  result: DemoReportAiAnalysis;
+  analyzed_at: string;
+}

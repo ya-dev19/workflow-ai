@@ -3,13 +3,21 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LengthException;
 use LogicException;
 use RuntimeException;
 use UnexpectedValueException;
 
 class GeminiReportAnalyzer
 {
+    public const MAX_PROMPT_CHARACTERS = 13000;
+
+    private const MAX_RESPONSE_CHARACTERS = 6000;
+
+    private const MAX_LIST_ITEMS = 5;
+
     /**
      * Analyze a work report and return its summary, issues, and improvement suggestions.
      *
@@ -39,14 +47,16 @@ class GeminiReportAnalyzer
         $schema = [
             'type' => 'OBJECT',
             'properties' => [
-                'summary' => ['type' => 'STRING'],
+                'summary' => ['type' => 'STRING', 'maxLength' => 1000],
                 'issues' => [
                     'type' => 'ARRAY',
-                    'items' => ['type' => 'STRING'],
+                    'maxItems' => self::MAX_LIST_ITEMS,
+                    'items' => ['type' => 'STRING', 'maxLength' => 400],
                 ],
                 'improvement_suggestions' => [
                     'type' => 'ARRAY',
-                    'items' => ['type' => 'STRING'],
+                    'maxItems' => self::MAX_LIST_ITEMS,
+                    'items' => ['type' => 'STRING', 'maxLength' => 400],
                 ],
             ],
             'required' => ['summary', 'issues', 'improvement_suggestions'],
@@ -58,13 +68,22 @@ class GeminiReportAnalyzer
 - summary: 作業内容を簡潔にまとめた文字列
 - issues: 報告から読み取れる問題点の配列。問題が見当たらない場合は空配列
 - improvement_suggestions: 実行可能な改善提案の配列。提案がない場合は空配列
+- summaryは1000文字以内、issuesとimprovement_suggestionsはそれぞれ最大5件、各項目は400文字以内にしてください。
 
 報告に書かれていない事実は推測せず、指定されたJSON形式で結果だけを返してください。
 
 作業報告:
 PROMPT;
 
+        $fullPrompt = $prompt."\n\n".$reportContent;
+        if (Str::length($fullPrompt) > self::MAX_PROMPT_CHARACTERS) {
+            throw new LengthException('作業報告が入力文字数の上限を超えています。');
+        }
+
         $url = rtrim($baseUrl, '/').'/models/'.rawurlencode($model).':generateContent';
+
+        // 入力と設定の検証後、外部通信の直前に共有利用枠を確保する。
+        app(GeminiDailyUsageCounter::class)->reserve();
 
         try {
             $response = Http::acceptJson()
@@ -74,10 +93,11 @@ PROMPT;
                 ->post($url, [
                     'contents' => [[
                         'parts' => [[
-                            'text' => $prompt."\n\n".$reportContent,
+                            'text' => $fullPrompt,
                         ]],
                     ]],
                     'generationConfig' => [
+                        'maxOutputTokens' => 1024,
                         'responseMimeType' => 'application/json',
                         'responseSchema' => $schema,
                     ],
@@ -115,6 +135,9 @@ PROMPT;
         if ($json === '') {
             throw new UnexpectedValueException('Gemini APIの応答に分析結果がありません。');
         }
+        if (Str::length($json) > self::MAX_RESPONSE_CHARACTERS) {
+            throw new UnexpectedValueException('Gemini APIの応答サイズが上限を超えています。');
+        }
 
         try {
             $analysis = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
@@ -126,6 +149,7 @@ PROMPT;
             || ! isset($analysis['summary'])
             || ! is_string($analysis['summary'])
             || trim($analysis['summary']) === ''
+            || Str::length($analysis['summary']) > 1000
             || ! isset($analysis['issues'])
             || ! is_array($analysis['issues'])
             || ! array_is_list($analysis['issues'])
@@ -136,17 +160,24 @@ PROMPT;
         }
 
         foreach (['issues', 'improvement_suggestions'] as $field) {
+            if (count($analysis[$field]) > self::MAX_LIST_ITEMS) {
+                throw new UnexpectedValueException('Gemini APIの分析結果の形式が正しくありません。');
+            }
+
             foreach ($analysis[$field] as $item) {
-                if (! is_string($item) || trim($item) === '') {
+                if (! is_string($item) || trim($item) === '' || Str::length($item) > 400) {
                     throw new UnexpectedValueException('Gemini APIの分析結果の形式が正しくありません。');
                 }
             }
         }
 
-        return [
+        $result = [
             'summary' => trim($analysis['summary']),
             'issues' => array_map('trim', $analysis['issues']),
             'improvement_suggestions' => array_map('trim', $analysis['improvement_suggestions']),
         ];
+        app(GeminiIpQuota::class)->markValidated();
+
+        return $result;
     }
 }

@@ -24,9 +24,10 @@ class WorkReportController extends Controller
             'work_date_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:work_date_from'],
         ])->validate();
 
-        $reports = $this->ownerResolver->resolve($request)
+        $owner = $this->ownerResolver->resolve($request);
+        $reports = $owner
             ->workReports()
-            ->with('task:id,title')
+            ->with(['task' => fn ($query) => $query->select('id', 'user_id', 'title')->where('user_id', $owner->id)])
             ->when(isset($filters['task_id']), fn ($query) => $query->where('task_id', $filters['task_id']))
             ->when(isset($filters['work_date_from']), fn ($query) => $query->whereDate('work_date', '>=', $filters['work_date_from']))
             ->when(isset($filters['work_date_to']), fn ($query) => $query->whereDate('work_date', '<=', $filters['work_date_to']))
@@ -45,7 +46,7 @@ class WorkReportController extends Controller
         $validated = $request->validated();
         $this->assertTaskBelongsToOwner($owner, $validated['task_id'] ?? null);
 
-        $report = $owner->workReports()->create($validated)->load('task:id,title');
+        $report = $this->loadOwnedTask($owner->workReports()->create($validated));
 
         return response()->json(['data' => $this->reportData($report)], JsonResponse::HTTP_CREATED);
     }
@@ -60,14 +61,14 @@ class WorkReportController extends Controller
     public function update(UpdateWorkReportRequest $request, int $report): JsonResponse
     {
         $owner = $this->ownerResolver->resolve($request);
-        $ownedReport = $owner->workReports()->with('task:id,title')->findOrFail($report);
+        $ownedReport = $owner->workReports()->findOrFail($report);
         $validated = $request->validated();
         $this->assertTaskBelongsToOwner($owner, $validated['task_id'] ?? null);
 
         $ownedReport->update($validated);
 
         return response()->json([
-            'data' => $this->reportData($ownedReport->refresh()->load('task:id,title')),
+            'data' => $this->reportData($this->loadOwnedTask($ownedReport->refresh())),
         ]);
     }
 
@@ -80,10 +81,17 @@ class WorkReportController extends Controller
 
     private function ownedReport(Request $request, int $report): WorkReport
     {
-        return $this->ownerResolver->resolve($request)
+        $report = $this->ownerResolver->resolve($request)
             ->workReports()
-            ->with('task:id,title')
             ->findOrFail($report);
+
+        return $this->loadOwnedTask($report);
+    }
+
+    private function loadOwnedTask(WorkReport $report): WorkReport
+    {
+        return $report->load(['task' => fn ($query) => $query
+            ->select('id', 'user_id', 'title')->where('user_id', $report->user_id)]);
     }
 
     private function assertTaskBelongsToOwner(User $owner, ?int $taskId): void
@@ -100,7 +108,7 @@ class WorkReportController extends Controller
             'id' => $report->id,
             'content' => $report->content,
             'work_date' => $report->work_date->toDateString(),
-            'task_id' => $report->task_id,
+            'task_id' => $report->task?->id,
             'task_title' => $report->task?->title,
             'created_at' => $report->created_at?->toISOString(),
             'updated_at' => $report->updated_at?->toISOString(),

@@ -1,9 +1,10 @@
 services:
   frontend:
     image: node:24.11.1-alpine3.22
-    network_mode: host
     working_dir: /workspace
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "15173:5173"
     volumes:
       - ./frontend:/workspace
       - frontend_node_modules:/workspace/node_modules
@@ -18,14 +19,14 @@ services:
     command: >-
       sh -c 'if [ ! -f artisan ]; then composer create-project laravel/laravel:^13.0 . --no-interaction; fi && if [ ! -f vendor/autoload.php ]; then composer install --no-interaction; fi && php artisan serve --host=0.0.0.0 --port=8000'
     ports:
-      - "8000:8000"
+      - "18000:8000"
     volumes:
       - ./backend/src:/var/www/html
       - backend_vendor:/var/www/html/vendor
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
-      APP_URL: http://localhost:8000
+      APP_URL: http://localhost:18000
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
@@ -44,8 +45,6 @@ services:
       MYSQL_USER: workflow
       MYSQL_PASSWORD: ${DB_PASSWORD:-workflow_local_only}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_local_only}
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

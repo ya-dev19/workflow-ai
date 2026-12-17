@@ -1,15 +1,16 @@
 import { Icon } from './Icon';
+import type { ActivePage } from '../types/navigation';
 
 const navigation = [
-  { label: '概要', href: '#overview', icon: 'overview' as const },
-  { label: 'タスク', href: '#tasks', icon: 'tasks' as const },
-  { label: '作業報告', href: '#reports', icon: 'reports' as const },
-  { label: 'AI分析', href: '#ai-insights', icon: 'insights' as const, badge: '2' },
-  { label: '履歴', href: '#history', icon: 'history' as const },
+  { label: '概要', href: '#overview', icon: 'overview' as const, page: 'overview' as ActivePage },
+  { label: 'タスク', href: '#tasks', icon: 'tasks' as const, page: 'tasks' as ActivePage },
+  { label: '作業報告', href: '#reports', icon: 'reports' as const, page: 'reports' as ActivePage },
+  { label: 'AI分析', href: '#ai-analysis', icon: 'insights' as const, page: 'ai-analysis' as ActivePage, badge: '2' },
+  { label: '履歴', href: '#history', icon: 'history' as const, page: null },
 ];
 
 interface SidebarProps {
-  activePage: 'overview' | 'tasks' | 'reports';
+  activePage: ActivePage;
 }
 
 export function Sidebar({ activePage }: SidebarProps) {
@@ -22,7 +23,7 @@ export function Sidebar({ activePage }: SidebarProps) {
       <span className="nav-label">ワークスペース</span>
       <nav className="navigation" aria-label="メインナビゲーション">
         {navigation.map((item) => (
-          <a className={`nav-item${(item.label === 'タスク' ? activePage === 'tasks' : item.label === '作業報告' ? activePage === 'reports' : item.label === '概要' && activePage === 'overview') ? ' active' : ''}`} href={item.href} key={item.label} aria-current={(item.label === 'タスク' ? activePage === 'tasks' : item.label === '作業報告' ? activePage === 'reports' : item.label === '概要' && activePage === 'overview') ? 'page' : undefined}>
+          <a className={`nav-item${item.page === activePage ? ' active' : ''}`} href={item.href} key={item.label} aria-current={item.page === activePage ? 'page' : undefined}>
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
             {item.badge && <span className="nav-badge">{item.badge}</span>}
@@ -34,7 +35,7 @@ export function Sidebar({ activePage }: SidebarProps) {
           <span className="help-icon"><Icon name="sparkle" size={17} /></span>
           <strong>仕事を、もっとスムーズに。</strong>
           <p>AI分析で、日々の業務から新しい気づきを見つけましょう。</p>
-          <a href="#ai-insights">AI分析を見る <span>→</span></a>
+          <a href="#ai-analysis">AI分析を見る <span>→</span></a>
         </div>
         <button className="profile-row" type="button">
           <span className="avatar avatar-navy">山花</span>

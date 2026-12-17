@@ -1,6 +1,6 @@
 import { fetchTasks } from './tasksApi';
 import type { Task } from '../types/task';
-import type { ReportAiResult, ReportAiResultResponse, ReportAiResultsResponse, WorkReport, WorkReportInput, WorkReportListResponse, WorkReportResponse } from '../types/report';
+import type { DemoReportAiAnalysis, DemoReportAiAnalysisResponse, ReportAiResult, ReportAiResultResponse, ReportAiResultsResponse, WorkReport, WorkReportInput, WorkReportListResponse, WorkReportResponse } from '../types/report';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -74,5 +74,13 @@ export async function fetchReportAiResults(reportId: number, signal?: AbortSigna
 
 export async function analyzeReport(reportId: number): Promise<ReportAiResult> {
   const response = await request<ReportAiResultResponse>(`/api/reports/${reportId}/analyze`, { method: 'POST' });
+  return response.data;
+}
+
+export async function analyzeDemoReport(input: { content: string; work_date?: string; task_title?: string | null }): Promise<DemoReportAiAnalysis> {
+  const response = await request<DemoReportAiAnalysisResponse>('/api/demo/reports/analyze', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
   return response.data;
 }

@@ -1,0 +1,18 @@
+{
+    frankenphp
+    auto_https off
+    admin off
+}
+
+:{$PORT:8080} {
+    root * /app/public
+    header -Server
+    encode zstd gzip
+    @ai path /api/demo/reports/analyze /api/demo/insights/weekly /api/demo/weekly-reports/generate /api/insights/weekly /api/weekly-reports/generate /api/reports/*/analyze
+    request_body @ai {
+        max_size 65536
+    }
+    @home path /
+    rewrite @home /spa/index.html
+    php_server
+}

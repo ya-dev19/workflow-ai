@@ -46,7 +46,7 @@ class DashboardController extends Controller
             ]);
 
         $recentWorkReports = $owner->workReports()
-            ->with('task:id,title')
+            ->with(['task' => fn ($query) => $query->select('id', 'user_id', 'title')->where('user_id', $owner->id)])
             ->select(['id', 'task_id', 'content', 'work_date', 'created_at'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')

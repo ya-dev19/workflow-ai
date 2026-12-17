@@ -1,0 +1,48 @@
+FROM node:24.11.1-alpine3.22 AS frontend-build
+ARG NPM_REGISTRY=https://registry.npmjs.org
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --registry="$NPM_REGISTRY" --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build -- --base=/spa/
+
+FROM dunglas/frankenphp:1.14.1-php8.5-alpine AS php-base
+RUN install-php-extensions pdo_mysql mbstring bcmath intl zip
+RUN printf 'expose_php=Off\ndisplay_errors=Off\nlog_errors=On\nmax_execution_time=60\n' \
+    > /usr/local/etc/php/conf.d/workflow-production.ini
+WORKDIR /app
+
+FROM php-base AS php-build
+COPY --from=composer:2.9.5 /usr/bin/composer /usr/local/bin/composer
+RUN apk add --no-cache git unzip
+COPY backend/src/composer.json backend/src/composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --no-autoloader
+COPY backend/src/ ./
+RUN mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data \
+    storage/framework/sessions storage/framework/views storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && APP_ENV=production APP_DEBUG=false php artisan package:discover --ansi
+
+FROM php-base AS production
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    APP_DEMO_MODE=true \
+    CACHE_STORE=database \
+    SESSION_DRIVER=array \
+    LOG_CHANNEL=stderr \
+    LOG_LEVEL=warning \
+    PORT=8080
+COPY --from=php-build /app/ /app/
+COPY --from=frontend-build /build/dist/ /app/public/spa/
+COPY docker/production/Caddyfile /etc/caddy/Caddyfile
+COPY docker/production/check-config.php /app/docker/production/check-config.php
+COPY docker/production/entrypoint.sh /usr/local/bin/workflow-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/workflow-entrypoint \
+    && chmod 755 /usr/local/bin/workflow-entrypoint \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data /config
+USER www-data
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD php -r 'exit(@file_get_contents("http://127.0.0.1:".(getenv("PORT") ?: "8080")."/up", false, stream_context_create(["http" => ["timeout" => 3]])) === false ? 1 : 0);'
+ENTRYPOINT ["/usr/local/bin/workflow-entrypoint"]
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

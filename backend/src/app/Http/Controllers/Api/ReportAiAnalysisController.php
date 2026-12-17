@@ -10,6 +10,7 @@ use App\Services\TaskOwnerResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
+use LengthException;
 use LogicException;
 use RuntimeException;
 use UnexpectedValueException;
@@ -35,6 +36,10 @@ class ReportAiAnalysisController extends Controller
             return response()->json([
                 'message' => 'AI分析サービスから正しい形式の応答を取得できませんでした。',
             ], JsonResponse::HTTP_BAD_GATEWAY);
+        } catch (LengthException) {
+            return response()->json([
+                'message' => '作業報告の入力文字数が上限を超えています。内容を短くして再度お試しください。',
+            ], JsonResponse::HTTP_REQUEST_ENTITY_TOO_LARGE);
         } catch (LogicException) {
             return response()->json([
                 'message' => 'AI分析機能の設定が不足しています。管理者にお問い合わせください。',

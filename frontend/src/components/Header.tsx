@@ -1,11 +1,12 @@
 import { Icon } from './Icon';
+import type { ActivePage } from '../types/navigation';
 
 interface HeaderProps {
-  activePage: 'overview' | 'tasks' | 'reports';
+  activePage: ActivePage;
 }
 
 export function Header({ activePage }: HeaderProps) {
-  const pageTitle = activePage === 'tasks' ? 'タスク管理' : activePage === 'reports' ? '作業報告' : '概要';
+  const pageTitle = activePage === 'tasks' ? 'タスク管理' : activePage === 'reports' ? '作業報告' : activePage === 'ai-analysis' ? 'AI分析' : '概要';
 
   return (
     <header className="topbar">
@@ -19,6 +20,7 @@ export function Header({ activePage }: HeaderProps) {
             <a href="#overview" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>概要</a>
             <a href="#tasks" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>タスク</a>
             <a href="#reports" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>作業報告</a>
+            <a href="#ai-analysis" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>AI分析</a>
           </nav>
         </details>
         <button className="icon-button search-button" type="button" aria-label="検索"><Icon name="search" /></button>
